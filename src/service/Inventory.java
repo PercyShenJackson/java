@@ -26,7 +26,7 @@ public class Inventory {
         this.items = new ArrayList<>();
     }
 
-    public void addItem(Item newItem) throws InventoryFullException {
+    public synchronized void addItem(Item newItem) throws InventoryFullException {
         for (Item existing : items) {
             if (existing.getName().equalsIgnoreCase(newItem.getName())
                     && existing.getClass() == newItem.getClass()) {
@@ -43,11 +43,11 @@ public class Inventory {
         items.add(newItem);
     }
 
-    public boolean removeItem(String name) {
+    public synchronized boolean removeItem(String name) {
         return items.removeIf(item -> item.getName().equalsIgnoreCase(name));
     }
 
-    public Item findItem(String name) {
+    public synchronized Item findItem(String name) {
         for (Item item : items) {
             if (item.getName().equalsIgnoreCase(name)) {
                 return item;
@@ -56,11 +56,11 @@ public class Inventory {
         return null;
     }
 
-    public void cleanEmptyItems() {
+    public synchronized void cleanEmptyItems() {
         items.removeIf(item -> item.getQuantity() <= 0);
     }
 
-    public int getUsedSlots() {
+    public synchronized int getUsedSlots() {
         return items.size();
     }
 
@@ -68,15 +68,17 @@ public class Inventory {
         return MAX_SLOTS;
     }
 
-    public List<Item> getFilteredAndSortedItems(String searchQuery, String categoryFilter, String sortBy) {
+    public synchronized List<Item> getFilteredAndSortedItems(String searchQuery, String categoryFilter, String sortBy) {
         String query = searchQuery == null ? "" : searchQuery.trim().toLowerCase();
+        String category = categoryFilter == null ? "All" : categoryFilter;
+        String sort = sortBy == null ? "Default" : sortBy;
 
         List<Item> result = items.stream()
-                .filter(item -> "All".equals(categoryFilter) || item.getCategory().equalsIgnoreCase(categoryFilter))
+                .filter(item -> "All".equalsIgnoreCase(category) || item.getCategory().equalsIgnoreCase(category))
                 .filter(item -> query.isEmpty() || item.getName().toLowerCase().contains(query))
                 .collect(Collectors.toList());
 
-        switch (sortBy) {
+        switch (sort) {
             case "Name (A-Z)":
                 result.sort(Comparator.comparing(Item::getName, String.CASE_INSENSITIVE_ORDER));
                 break;
@@ -92,7 +94,7 @@ public class Inventory {
         return result;
     }
 
-    public void saveToFile() throws IOException {
+    public synchronized void saveToFile() throws IOException {
         try (PrintWriter writer = new PrintWriter(new FileWriter(FILE_NAME))) {
             for (Item item : items) {
                 writer.println(item.toCSV());
@@ -100,7 +102,7 @@ public class Inventory {
         }
     }
 
-    public void loadFromFile() {
+    public synchronized void loadFromFile() {
         File file = new File(FILE_NAME);
         if (!file.exists()) {
             return;

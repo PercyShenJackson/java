@@ -35,4 +35,10 @@ public abstract class Item {
     public abstract String getCategory();
     public abstract String getDetails();
     public abstract String toCSV();
+    public abstract String toJSON();
+
+    protected static String escapeJson(String text) {
+        if (text == null) return "";
+        return text.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
 }

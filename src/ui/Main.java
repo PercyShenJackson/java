@@ -8,6 +8,7 @@ import src.model.Fruit;
 import src.model.Item;
 import src.model.Weapon;
 import src.service.Inventory;
+import src.web.WebServer;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -17,6 +18,7 @@ import java.awt.*;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.net.URI;
 import java.util.List;
 
 public class Main extends JFrame {
@@ -27,18 +29,27 @@ public class Main extends JFrame {
     private final JComboBox<String> filterBox;
     private final JComboBox<String> sortBox;
     private final JLabel statusLabel;
+    private WebServer webServer;
 
     public Main() {
         inventory = new Inventory();
         inventory.loadFromFile();
 
-        setTitle("Java OOP Inventory Manager");
-        setSize(880, 480);
+        // Start embedded Web GUI server on http://localhost:8080
+        try {
+            webServer = new WebServer(inventory, 8080, this::refreshTable);
+            webServer.start();
+        } catch (IOException ex) {
+            System.err.println("Could not start Web GUI server: " + ex.getMessage());
+        }
+
+        setTitle("Java OOP Inventory Manager (Desktop + Web GUI)");
+        setSize(940, 500);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
 
-        // Auto-save on window close
+        // Auto-save and stop web server on window close
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -56,12 +67,15 @@ public class Main extends JFrame {
                         return;
                     }
                 }
+                if (webServer != null) {
+                    webServer.stop();
+                }
                 dispose();
                 System.exit(0);
             }
         });
 
-        // Top Panel: Live Search, Filter & Sort Controls
+        // Top Panel: Live Search, Filter, Sort & Open Web GUI Button
         JPanel topPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
         topPanel.add(new JLabel("Search:"));
         searchField = new JTextField(14);
@@ -75,6 +89,9 @@ public class Main extends JFrame {
         sortBox = new JComboBox<>(new String[]{"Default", "Name (A-Z)", "Quantity (High-Low)", "Category"});
         topPanel.add(sortBox);
 
+        JButton openWebBtn = new JButton("Open Web GUI");
+        topPanel.add(openWebBtn);
+
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { refreshTable(); }
@@ -86,6 +103,7 @@ public class Main extends JFrame {
 
         filterBox.addActionListener(e -> refreshTable());
         sortBox.addActionListener(e -> refreshTable());
+        openWebBtn.addActionListener(e -> openWebGuiInBrowser());
         add(topPanel, BorderLayout.NORTH);
 
         // Center Panel: Inventory Table
@@ -119,7 +137,7 @@ public class Main extends JFrame {
         buttonPanel.add(removeBtn);
         buttonPanel.add(saveBtn);
 
-        statusLabel = new JLabel(" Slots: 0/20 | Auto-saves on exit");
+        statusLabel = new JLabel(" Slots: 0/20 | Web GUI active at http://localhost:8080");
         statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 10, 6, 10));
 
         bottomContainer.add(buttonPanel, BorderLayout.CENTER);
@@ -137,24 +155,39 @@ public class Main extends JFrame {
         refreshTable();
     }
 
-    private void refreshTable() {
-        tableModel.setRowCount(0);
-        String query = searchField.getText();
-        String category = (String) filterBox.getSelectedItem();
-        String sortBy = (String) sortBox.getSelectedItem();
-
-        List<Item> list = inventory.getFilteredAndSortedItems(query, category, sortBy);
-        for (Item item : list) {
-            tableModel.addRow(new Object[]{
-                item.getCategory(),
-                item.getName(),
-                item.getQuantity(),
-                item.getDetails()
-            });
+    private void openWebGuiInBrowser() {
+        try {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                Desktop.getDesktop().browse(new URI("http://localhost:8080"));
+            } else {
+                JOptionPane.showMessageDialog(this, "Open http://localhost:8080 in your browser.");
+            }
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Open http://localhost:8080 in your browser.");
         }
-        statusLabel.setText(
-            " Slots Used: " + inventory.getUsedSlots() + "/" + inventory.getMaxSlots() + " | Auto-saves on exit"
-        );
+    }
+
+    private void refreshTable() {
+        SwingUtilities.invokeLater(() -> {
+            tableModel.setRowCount(0);
+            String query = searchField.getText();
+            String category = (String) filterBox.getSelectedItem();
+            String sortBy = (String) sortBox.getSelectedItem();
+
+            List<Item> list = inventory.getFilteredAndSortedItems(query, category, sortBy);
+            for (Item item : list) {
+                tableModel.addRow(new Object[]{
+                    item.getCategory(),
+                    item.getName(),
+                    item.getQuantity(),
+                    item.getDetails()
+                });
+            }
+            statusLabel.setText(
+                " Slots Used: " + inventory.getUsedSlots() + "/" + inventory.getMaxSlots()
+                + " | Web GUI active at http://localhost:8080"
+            );
+        });
     }
 
     private void showAddFruitDialog() {

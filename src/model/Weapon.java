@@ -9,6 +9,9 @@ public class Weapon extends Item implements Equippable {
 
     public Weapon(String name, int quantity, int damage, String weaponType) throws InvalidQuantityException {
         super(name, quantity);
+        if (weaponType == null || weaponType.trim().isEmpty()) {
+            throw new IllegalArgumentException("Weapon type cannot be empty.");
+        }
         this.damage = damage;
         this.weaponType = weaponType.trim();
         this.equipped = false;
@@ -37,5 +40,16 @@ public class Weapon extends Item implements Equippable {
     @Override
     public String toCSV() {
         return "WEAPON," + getName() + "," + getQuantity() + "," + damage + "," + weaponType;
+    }
+
+    @Override
+    public String toJSON() {
+        return String.format(
+            "{\"category\":\"%s\",\"name\":\"%s\",\"quantity\":%d,\"details\":\"%s\"}",
+            escapeJson(getCategory()),
+            escapeJson(getName()),
+            getQuantity(),
+            escapeJson(getDetails())
+        );
     }
 }
